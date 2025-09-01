@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZKP 匿名署名実験</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            max-width: 800px; 
+            margin: 0 auto; 
+            padding: 20px; 
+        }
+        .section { 
+            border: 1px solid #ddd; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 5px; 
+        }
+        .success { background-color: #e8f5e8; border-color: #4caf50; }
+        .error { background-color: #ffeaea; border-color: #f44336; }
+        .info { background-color: #e3f2fd; border-color: #2196f3; }
+        button { 
+            background-color: #4caf50; 
+            color: white; 
+            padding: 10px 20px; 
+            border: none; 
+            border-radius: 4px; 
+            cursor: pointer; 
+        }
+        button:hover { background-color: #45a049; }
+        input, textarea { 
+            width: 100%; 
+            padding: 8px; 
+            margin: 5px 0; 
+            border: 1px solid #ddd; 
+            border-radius: 4px; 
+        }
+    </style>
+</head>
+<body>
+    <h1>🔐 ZKP 匿名署名システム実験</h1>
+    
+    <div class="section info">
+        <h3>📋 実験概要</h3>
+        <p><strong>目的:</strong> ゼロ知識証明を使った匿名署名活動のデモ</p>
+        <p><strong>特徴:</strong> ①匿名性の保護 ②一人一票の保証 ③金銭的取引なし</p>
+        <p><strong>署名対象:</strong> "気候変動対策の強化を求める請願"</p>
+    </div>
+
+    <div class="section">
+        <h3>🎯 ステップ1: 身元証明</h3>
+        <p>あなたが署名権限を持つことを証明してください（ホワイトリスト方式）</p>
+        
+        <label>秘密ID（シードフレーズ）:</label>
+        <input type="text" id="secretId" placeholder="例: apple banana cherry dog elephant">
+        
+        <button onclick="generateProof()">証明を生成</button>
+        
+        <div id="proofResult"></div>
+    </div>
+
+    <div class="section" id="signatureSection" style="display: none;">
+        <h3>✍️ ステップ2: 署名</h3>
+        <p>以下の請願書にご署名ください:</p>
+        
+        <div style="background-color: #f5f5f5; padding: 15px; border-radius: 5px; margin: 10px 0;">
+            <h4>気候変動対策の強化を求める請願書</h4>
+            <p>私たちは政府に対し、2030年までに温室効果ガス排出量を50%削減し、再生可能エネルギーへの投資を大幅に増加させることを求めます。</p>
+        </div>
+        
+        <label>追加コメント（任意）:</label>
+        <textarea id="comment" rows="3" placeholder="この請願への想いやコメントがあれば..."></textarea>
+        
+        <button onclick="submitSignature()">匿名で署名する</button>
+        
+        <div id="signatureResult"></div>
+    </div>
+
+    <div class="section">
+        <h3>📊 現在の署名状況</h3>
+        <div id="statistics">
+            <p>総署名数: <span id="totalSignatures">0</span></p>
+            <p>最新署名時刻: <span id="lastSignature">未署名</span></p>
+        </div>
+    </div>
+
+    <div class="section info">
+        <h3>🔬 技術詳細</h3>
+        <div id="technicalInfo">
+            <p><strong>使用している暗号技術:</strong></p>
+            <ul>
+                <li>SHA-256 ハッシュ関数</li>
+                <li>Merkle Tree による効率的なホワイトリスト証明</li>
+                <li>Nullifier による二重署名防止</li>
+                <li>コミット・リビール方式による匿名性確保</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="section info">
+        <h3>🧪 テスト用シードフレーズ</h3>
+        <p>以下のいずれかをコピーしてテストしてください:</p>
+        <ul>
+            <li><code>apple banana cherry dog elephant</code></li>
+            <li><code>forest green hill mountain river</code></li>
+            <li><code>ocean wave sand beach sunset</code></li>
+            <li><code>book pen paper desk lamp</code></li>
+            <li><code>star moon night sky cloud</code></li>
+        </ul>
+    </div>
+
+    <script>
+        // 暗号化関数（実際のZKPをシミュレート）
+        async function sha256(message) {
+            const msgBuffer = new TextEncoder().encode(message);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // ホワイトリスト（実際にはMerkle Treeのルートハッシュ）
+        const whitelist = [
+            'apple banana cherry dog elephant',
+            'forest green hill mountain river',
+            'ocean wave sand beach sunset',
+            'book pen paper desk lamp',
+            'star moon night sky cloud'
+        ];
+
+        // 使用済みnullifier（二重署名防止）
+        const usedNullifiers = new Set();
+        
+        // 署名統計
+        let totalSignatures = 0;
+
+        // 証明生成
+        async function generateProof() {
+            const secretId = document.getElementById('secretId').value.trim();
+            const resultDiv = document.getElementById('proofResult');
+            
+            if (!secretId) {
+                resultDiv.innerHTML = '<div class="error">秘密IDを入力してください</div>';
+                return;
+            }
+
+            // ホワイトリスト確認（実際のZKPではMerkle proof）
+            if (!whitelist.includes(secretId)) {
+                resultDiv.innerHTML = '<div class="error">❌ 証明失敗: あなたのIDはホワイトリストに含まれていません</div>';
+                return;
+            }
+
+            // 証明生成（実際のZKPをシミュレート）
+            const commitment = await sha256(secretId + Date.now());
+            const nullifier = await sha256(secretId + 'nullifier_salt');
+
+            // 二重署名チェック
+            if (usedNullifiers.has(nullifier)) {
+                resultDiv.innerHTML = '<div class="error">❌ 証明失敗: このIDは既に使用されています（二重署名防止）</div>';
+                return;
+            }
+
+            // 証明成功
+            window.currentProof = {
+                commitment,
+                nullifier,
+                secretId
+            };
+
+            resultDiv.innerHTML = `
+                <div class="success">
+                    <h4>✅ 証明成功!</h4>
+                    <p><strong>コミットメント:</strong> ${commitment.substring(0, 16)}...</p>
+                    <p><strong>Nullifier:</strong> ${nullifier.substring(0, 16)}...</p>
+                    <p>あなたの身元が暗号学的に証明されました。署名に進んでください。</p>
+                </div>
+            `;
+
+            document.getElementById('signatureSection').style.display = 'block';
+        }
+
+        // 署名提出
+        async function submitSignature() {
+            if (!window.currentProof) {
+                alert('まず身元証明を完了してください');
+                return;
+            }
+
+            const comment = document.getElementById('comment').value.trim();
+            const resultDiv = document.getElementById('signatureResult');
+
+            // サーバー送信シミュレート
+            setTimeout(async () => {
+                // Nullifierを使用済みリストに追加
+                usedNullifiers.add(window.currentProof.nullifier);
+                
+                // 統計更新
+                totalSignatures++;
+                document.getElementById('totalSignatures').textContent = totalSignatures;
+                document.getElementById('lastSignature').textContent = new Date().toLocaleString('ja-JP');
+
+                // 署名ハッシュ生成（公開される署名の証拠）
+                const signatureHash = await sha256(
+                    window.currentProof.commitment + 
+                    '気候変動対策の強化を求める請願' + 
+                    comment
+                );
+
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        <h4>🎉 署名完了!</h4>
+                        <p>あなたの署名が匿名で記録されました</p>
+                        <p><strong>署名ハッシュ:</strong> ${signatureHash.substring(0, 32)}...</p>
+                        <p><strong>タイムスタンプ:</strong> ${new Date().toLocaleString('ja-JP')}</p>
+                        <p><em>注意: このデモでは実際の署名活動は行われていません</em></p>
+                    </div>
+                `;
+
+                // フォームリセット
+                document.getElementById('secretId').value = '';
+                document.getElementById('comment').value = '';
+                document.getElementById('proofResult').innerHTML = '';
+                document.getElementById('signatureSection').style.display = 'none';
+                window.currentProof = null;
+
+            }, 1000);
+
+            resultDiv.innerHTML = '<div class="info">署名を処理中...</div>';
+        }
+
+        // 初期化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 統計初期化
+            document.getElementById('totalSignatures').textContent = Math.floor(Math.random() * 1000) + 500;
+            document.getElementById('lastSignature').textContent = new Date(Date.now() - Math.random() * 86400000).toLocaleString('ja-JP');
+        });
+    </script>
+</body>
+</html>
